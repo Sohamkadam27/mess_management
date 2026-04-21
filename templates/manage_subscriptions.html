@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Subscriptions - Admin</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h3>🍽️ GCEK Mess Admin</h3>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="/admin/dashboard">📊 Dashboard</a></li>
+            <li><a href="/admin/students">👥 Manage Students</a></li>
+            <li><a href="/admin/attendance">📅 Attendance</a></li>
+            <li><a href="/admin/subscriptions" class="active">💳 Subscriptions</a></li>
+            <li><a href="#" onclick="logout()">🚪 Logout</a></li>
+        </ul>
+    </div>
+    
+    <div class="main-content">
+        <div class="container">
+            <h1>Manage Subscriptions</h1>
+            
+            <div class="card">
+                <div class="card-header">All Active Subscriptions</div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Roll No</th>
+                                <th>Student Name</th>
+                                <th>Duration</th>
+                                <th>Amount</th>
+                                <th>Start Date</th>
+                                <th>Expiry Date</th>
+                                <th>Days Left</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="subscriptionsTableBody">
+                            <tr><td colspan="8" style="text-align: center;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">Create New Subscription</div>
+                <form onsubmit="event.preventDefault(); createSubscription()">
+                    <div class="form-group">
+                        <label>Student Roll Number</label>
+                        <input type="text" id="subRollNumber" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Duration (Months)</label>
+                        <select id="subMonths" class="form-control" required>
+                            <option value="1">1 Month - ₹1500</option>
+                            <option value="2">2 Months - ₹2800</option>
+                            <option value="5">5 Months - ₹6500</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Payment Method</label>
+                        <select id="paymentMethod" class="form-control">
+                            <option value="cash">Cash</option>
+                            <option value="card">Card</option>
+                            <option value="upi">UPI</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Create Subscription</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <script src="/static/js/main.js"></script>
+    <script>
+        async function loadSubscriptions() {
+            try {
+                const data = await apiCall('/api/admin/subscriptions');
+                const tbody = document.getElementById('subscriptionsTableBody');
+                
+                if (!data.subscriptions || data.subscriptions.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">No subscriptions found</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = data.subscriptions.map(sub => `
+                    <tr>
+                        <td>${sub.roll_number}</td>
+                        <td>${sub.full_name}</td>
+                        <td>${sub.months} month(s)</td>
+                        <td>₹${sub.amount_paid}</td>
+                        <td>${formatDate(sub.start_date)}</td>
+                        <td>${formatDate(sub.expiry_date)}</td>
+                        <td>
+                            <span class="badge ${sub.days_left <= 7 ? 'badge-warning' : 'badge-success'}">
+                                ${sub.days_left} days
+                            </span>
+                        </td>
+                        <td>
+                            ${sub.days_left > 0 ? 
+                                '<span class="badge badge-success">Active</span>' : 
+                                '<span class="badge badge-danger">Expired</span>'}
+                        </td>
+                    </tr>
+                `).join('');
+                
+            } catch (error) {
+                console.error('Error loading subscriptions:', error);
+            }
+        }
+        
+        async function createSubscription() {
+            const rollNumber = document.getElementById('subRollNumber').value;
+            const months = parseInt(document.getElementById('subMonths').value);
+            const paymentMethod = document.getElementById('paymentMethod').value;
+            const amount = months === 1 ? 1500 : months === 2 ? 2800 : 6500;
+            
+            // First get student ID
+            try {
+                const students = await apiCall('/api/admin/students');
+                const student = students.students.find(s => s.roll_number === rollNumber);
+                
+                if (!student) {
+                    alert('Student not found!');
+                    return;
+                }
+                
+                const response = await fetch('/api/payments/create', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${authToken}`
+                    },
+                    body: JSON.stringify({
+                        student_id: student.id,
+                        months: months,
+                        amount: amount,
+                        payment_method: paymentMethod
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Subscription created successfully!');
+                    loadSubscriptions();
+                    document.getElementById('subRollNumber').value = '';
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Failed to create subscription');
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        // Load subscriptions on page load
+        loadSubscriptions();
+        setInterval(loadSubscriptions, 30000);
+    </script>
+</body>
+</html>

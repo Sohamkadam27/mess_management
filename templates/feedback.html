@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit Feedback - GCEK Mess</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-container">
+            <a href="/student/dashboard" class="navbar-brand">🍽️ GCEK Mess</a>
+            <div class="navbar-menu">
+                <a href="/student/dashboard">Dashboard</a>
+                <a href="/attendance/scan">📷 Scan QR</a>
+                <a href="/student/profile">👤 Profile</a>
+                <a href="/student/feedback">💬 Feedback</a>
+                <a href="#" onclick="logout()">🚪 Logout</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="card" style="max-width: 600px; margin: 0 auto;">
+            <div class="card-header">Submit Feedback</div>
+            
+            <form onsubmit="event.preventDefault(); submitFeedback()">
+                <div class="form-group">
+                    <label>Your Feedback</label>
+                    <textarea id="feedbackMessage" class="form-control" rows="6" 
+                              placeholder="Please share your feedback, suggestions, or complaints about the mess services..."
+                              required></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Category (Optional)</label>
+                    <select id="feedbackCategory" class="form-control">
+                        <option value="">Select category</option>
+                        <option value="Food Quality">Food Quality</option>
+                        <option value="Service">Service</option>
+                        <option value="Cleanliness">Cleanliness</option>
+                        <option value="Staff Behavior">Staff Behavior</option>
+                        <option value="Infrastructure">Infrastructure</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Submit Feedback</button>
+            </form>
+            
+            <div style="margin-top: 20px; padding: 15px; background: #f0f9ff; border-radius: 5px;">
+                <h3>💡 Tips</h3>
+                <ul style="margin-left: 20px; color: #666;">
+                    <li>Be specific about your experience</li>
+                    <li>Suggest improvements you'd like to see</li>
+                    <li>Report any issues with food quality or service</li>
+                    <li>Your feedback helps us serve you better</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <script src="/static/js/main.js"></script>
+    <script>
+        async function submitFeedback() {
+            const message = document.getElementById('feedbackMessage').value;
+            const category = document.getElementById('feedbackCategory').value;
+            
+            if (!message.trim()) {
+                alert('Please enter your feedback');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('message', message);
+            if (category) formData.append('category', category);
+            
+            try {
+                const response = await fetch('/api/student/feedback', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${authToken}` },
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    alert('Thank you for your feedback! We value your input.');
+                    document.getElementById('feedbackMessage').value = '';
+                    document.getElementById('feedbackCategory').value = '';
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Failed to submit feedback');
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

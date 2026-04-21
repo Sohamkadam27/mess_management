@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Barcode - Student</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-md mx-auto bg-white rounded-lg shadow-lg overflow-hidden">
+            <div class="bg-green-600 text-white px-6 py-4 text-center">
+                <h1 class="text-2xl font-bold">🎫 My Mess Barcode</h1>
+                <p>Show this barcode to mark attendance</p>
+            </div>
+            
+            <div class="p-6 text-center" id="barcodeContainer">
+                <div class="animate-pulse">Loading barcode...</div>
+            </div>
+            
+            <div class="p-6 bg-gray-50">
+                <div class="text-center">
+                    <button class="bg-blue-500 text-white px-4 py-2 rounded-lg mr-2" onclick="printBarcode()">🖨️ Print</button>
+                    <button class="bg-gray-500 text-white px-4 py-2 rounded-lg" onclick="downloadBarcode()">💾 Download</button>
+                </div>
+                <div class="mt-4 text-sm text-gray-600 text-center">
+                    <p>⚠️ This barcode is unique to you. Do not share it with others.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/login';
+        
+        async function loadBarcode() {
+            try {
+                const response = await fetch('/api/student/my-barcode', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await response.json();
+                
+                document.getElementById('barcodeContainer').innerHTML = `
+                    <div class="bg-white p-4 rounded">
+                        <img src="${data.barcode_image}" alt="Barcode" class="mx-auto" style="max-width: 100%;">
+                        <p class="mt-4 text-lg font-mono">${data.barcode}</p>
+                        <p class="mt-2 text-gray-600">${data.full_name}</p>
+                        <p class="text-gray-600">Roll No: ${data.roll_number}</p>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('barcodeContainer').innerHTML = `
+                    <div class="text-red-500">Error loading barcode. Please contact admin.</div>
+                `;
+            }
+        }
+        
+        function printBarcode() {
+            window.print();
+        }
+        
+        function downloadBarcode() {
+            const img = document.querySelector('#barcodeContainer img');
+            if (img) {
+                const link = document.createElement('a');
+                link.download = 'mess_barcode.png';
+                link.href = img.src;
+                link.click();
+            }
+        }
+        
+        loadBarcode();
+    </script>
+</body>
+</html>

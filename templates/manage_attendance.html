@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meal Attendance - Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        .scanner-container { max-width: 500px; margin: 0 auto; }
+        #reader { width: 100%; border: 2px solid #ddd; border-radius: 10px; }
+        .meal-btn { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .breakfast { background: #f59e0b; color: white; }
+        .lunch { background: #10b981; color: white; }
+        .dinner { background: #6366f1; color: white; }
+        .success { background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-top: 10px; }
+        .error { background: #f8d7da; color: #721c24; padding: 10px; border-radius: 5px; margin-top: 10px; }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-4xl mx-auto">
+            <div class="bg-white rounded-lg shadow-lg overflow-hidden">
+                <div class="bg-blue-600 text-white px-6 py-4">
+                    <h1 class="text-2xl font-bold">📷 Meal Attendance Scanner</h1>
+                    <p>Scan student barcode or enter roll number to mark meal attendance</p>
+                </div>
+                
+                <div class="p-6">
+                    <!-- Meal Type Selection -->
+                    <div class="mb-6 text-center">
+                        <h3 class="text-lg font-semibold mb-3">Select Meal Type:</h3>
+                        <button class="meal-btn breakfast" onclick="selectMeal('breakfast')">🍳 Breakfast</button>
+                        <button class="meal-btn lunch" onclick="selectMeal('lunch')">🍽️ Lunch</button>
+                        <button class="meal-btn dinner" onclick="selectMeal('dinner')">🍲 Dinner</button>
+                    </div>
+                    
+                    <!-- Scanner -->
+                    <div id="scannerSection" style="display: none;">
+                        <div class="scanner-container">
+                            <div id="reader"></div>
+                            <button class="mt-4 w-full bg-red-500 text-white py-2 rounded" onclick="stopScanner()">Stop Scanner</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Manual Input -->
+                    <div class="mt-6">
+                        <label class="block text-sm font-medium mb-2">Or Enter Roll Number:</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="rollNumber" class="flex-1 px-4 py-2 border rounded-lg" placeholder="Enter roll number">
+                            <button class="bg-blue-500 text-white px-6 py-2 rounded-lg" onclick="markByRollNumber()">Mark Attendance</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Result Display -->
+                    <div id="result" class="mt-4"></div>
+                </div>
+            </div>
+            
+            <!-- Today's Attendance -->
+            <div class="bg-white rounded-lg shadow-lg mt-6 p-6">
+                <h2 class="text-xl font-bold mb-4">Today's Meal Attendance</h2>
+                <div id="attendanceList" class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="px-4 py-2">Time</th>
+                                <th class="px-4 py-2">Roll No</th>
+                                <th class="px-4 py-2">Student Name</th>
+                                <th class="px-4 py-2">Meal Type</th>
+                                <th class="px-4 py-2">Department</th>
+                            </tr>
+                        </thead>
+                        <tbody id="attendanceTableBody">
+                            <tr><td colspan="5" class="text-center py-4">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/login';
+        
+        let currentMeal = 'lunch';
+        let html5QrCode = null;
+        let scanning = false;
+        
+        function selectMeal(meal) {
+            currentMeal = meal;
+            document.querySelectorAll('.meal-btn').forEach(btn => {
+                btn.style.opacity = '0.6';
+            });
+            event.target.style.opacity = '1';
+            
+            // Start scanner
+            startScanner();
+        }
+        
+        async function startScanner() {
+            if (scanning) stopScanner();
+            
+            const scannerDiv = document.getElementById('scannerSection');
+            scannerDiv.style.display = 'block';
+            
+            html5QrCode = new Html5Qrcode("reader");
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+            
+            try {
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    config,
+                    onScanSuccess,
+                    onScanError
+                );
+                scanning = true;
+            } catch (err) {
+                console.error("Unable to start scanner", err);
+            }
+        }
+        
+        function stopScanner() {
+            if (html5QrCode && scanning) {
+                html5QrCode.stop().then(() => {
+                    scanning = false;
+                    document.getElementById('scannerSection').style.display = 'none';
+                }).catch(err => console.error(err));
+            }
+        }
+        
+        async function onScanSuccess(decodedText) {
+            stopScanner();
+            await markAttendance(decodedText);
+            setTimeout(() => startScanner(), 3000);
+        }
+        
+        function onScanError(errorMessage) {
+            // Silent fail
+        }
+        
+        async function markByRollNumber() {
+            const rollNumber = document.getElementById('rollNumber').value;
+            if (!rollNumber) {
+                showResult('Please enter roll number', 'error');
+                return;
+            }
+            
+            await markAttendance(rollNumber);
+            document.getElementById('rollNumber').value = '';
+        }
+        
+        async function markAttendance(identifier) {
+            showResult('Processing...', 'info');
+            
+            try {
+                const response = await fetch('/api/admin/mark-attendance-by-roll', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        roll_number: identifier,
+                        meal_type: currentMeal
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    showResult(`✅ ${data.message}`, 'success');
+                    playBeep();
+                    loadTodayAttendance();
+                } else {
+                    showResult(`❌ ${data.detail || 'Failed to mark attendance'}`, 'error');
+                }
+            } catch (error) {
+                showResult(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function loadTodayAttendance() {
+            try {
+                const response = await fetch('/api/admin/today-attendance', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await response.json();
+                
+                const tbody = document.getElementById('attendanceTableBody');
+                if (data.attendance && data.attendance.length > 0) {
+                    tbody.innerHTML = data.attendance.map(att => `
+                        <tr class="border-b">
+                            <td class="px-4 py-2">${att.attendance_time || '-'}</td>
+                            <td class="px-4 py-2 font-medium">${att.roll_number}</td>
+                            <td class="px-4 py-2">${att.full_name}</td>
+                            <td class="px-4 py-2">
+                                <span class="px-2 py-1 rounded text-xs ${
+                                    att.meal_type === 'breakfast' ? 'bg-orange-100 text-orange-800' :
+                                    att.meal_type === 'lunch' ? 'bg-green-100 text-green-800' :
+                                    'bg-indigo-100 text-indigo-800'
+                                }">${att.meal_type}</span>
+                            </td>
+                            <td class="px-4 py-2">${att.department}</td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4">No attendance recorded today</td></tr>';
+                }
+            } catch (error) {
+                console.error('Error loading attendance:', error);
+            }
+        }
+        
+        function showResult(message, type) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `<div class="${type} p-3 rounded">${message}</div>`;
+            setTimeout(() => {
+                if (type !== 'info') resultDiv.innerHTML = '';
+            }, 3000);
+        }
+        
+        function playBeep() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                oscillator.frequency.value = 880;
+                gainNode.gain.value = 0.1;
+                oscillator.start();
+                setTimeout(() => {
+                    oscillator.stop();
+                    audioContext.close();
+                }, 200);
+            } catch(e) { console.log('Audio not supported'); }
+        }
+        
+        // Load initial data
+        loadTodayAttendance();
+        setInterval(loadTodayAttendance, 10000);
+    </script>
+</body>
+</html>

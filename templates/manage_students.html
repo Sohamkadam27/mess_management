@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Students - Admin</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .attendance-status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .present {
+            background: #d4edda;
+            color: #155724;
+        }
+        .absent {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .late {
+            background: #fff3cd;
+            color: #856404;
+        }
+        .attendance-cell {
+            min-width: 100px;
+        }
+        .mark-attendance-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .mark-attendance-btn:hover {
+            background: #218838;
+        }
+        .view-attendance-btn {
+            background: #17a2b8;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 5px;
+        }
+        .subscription-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        .subscription-active {
+            background: #d4edda;
+            color: #155724;
+        }
+        .subscription-expired {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .subscription-none {
+            background: #e2e3e5;
+            color: #383d41;
+        }
+        .stats-bar {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .stats-bar span {
+            margin-right: 20px;
+            font-size: 14px;
+        }
+        .stats-bar strong {
+            color: #667eea;
+            font-size: 18px;
+            margin-right: 5px;
+        }
+        .filter-section {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .filter-section input, .filter-section select {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+        }
+        .close {
+            position: absolute;
+            right: 20px;
+            top: 10px;
+            font-size: 28px;
+            cursor: pointer;
+        }
+        .attendance-history {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .history-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+        .history-date {
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h3>🍽️ GCEK Mess Admin</h3>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="/admin/dashboard">📊 Dashboard</a></li>
+            <li><a href="/admin/students" class="active">👥 Manage Students</a></li>
+            <li><a href="/admin/attendance">📅 Attendance</a></li>
+            <li><a href="/admin/subscriptions">💳 Subscriptions</a></li>
+            <li><a href="#" onclick="logout()">🚪 Logout</a></li>
+        </ul>
+    </div>
+    
+    <div class="main-content">
+        <div class="container">
+            <h1>Manage Students</h1>
+            <p>View and manage all students, their attendance, and subscriptions</p>
+            
+            <!-- Statistics Bar -->
+            <div class="stats-bar" id="statsBar">
+                <span>📊 <strong id="totalStudents">0</strong> Total Students</span>
+                <span>✅ <strong id="presentToday">0</strong> Present Today</span>
+                <span>❌ <strong id="absentToday">0</strong> Absent Today</span>
+                <span>📈 <strong id="attendancePercent">0%</strong> Attendance Rate</span>
+                <span>💳 <strong id="activeSubscriptions">0</strong> Active Subscriptions</span>
+            </div>
+            
+            <!-- Filter Section -->
+            <div class="filter-section">
+                <input type="text" id="searchInput" placeholder="Search by name, roll number, email..." style="width: 250px;">
+                <select id="deptFilter">
+                    <option value="">All Departments</option>
+                    <option value="Computer Engineering">Computer Engineering</option>
+                    <option value="Mechanical Engineering">Mechanical Engineering</option>
+                    <option value="Electronics Engineering">Electronics Engineering</option>
+                    <option value="Civil Engineering">Civil Engineering</option>
+                    <option value="Electrical Engineering">Electrical Engineering</option>
+                </select>
+                <select id="yearFilter">
+                    <option value="">All Years</option>
+                    <option value="1">1st Year</option>
+                    <option value="2">2nd Year</option>
+                    <option value="3">3rd Year</option>
+                    <option value="4">4th Year</option>
+                </select>
+                <select id="attendanceFilter">
+                    <option value="">All Status</option>
+                    <option value="present">Present Today</option>
+                    <option value="absent">Absent Today</option>
+                </select>
+                <button class="btn btn-primary" onclick="refreshData()">🔄 Refresh</button>
+                <button class="btn btn-success" onclick="exportToCSV()">📥 Export CSV</button>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    Student List with Attendance Status
+                    <button class="btn btn-success" style="float: right; padding: 5px 10px;" onclick="showAddStudentModal()">+ Add Student</button>
+                </div>
+                <div class="table-container">
+                    <table id="studentsTable">
+                        <thead>
+                            <tr>
+                                <th>Roll No</th>
+                                <th>Name</th>
+                                <th>Department</th>
+                                <th>Year</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Today's Status</th>
+                                <th>Time</th>
+                                <th>Subscription</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentsTableBody">
+                            <tr><td colspan="11" style="text-align: center;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Mark Attendance Modal -->
+    <div id="attendanceModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('attendanceModal')">&times;</span>
+            <h3>Mark Attendance</h3>
+            <p>Student: <strong id="modalStudentName"></strong></p>
+            <p>Roll Number: <strong id="modalStudentRoll"></strong></p>
+            <div class="form-group">
+                <label>Status</label>
+                <select id="attendanceStatus" class="form-control">
+                    <option value="present">Present</option>
+                    <option value="late">Late</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="attendanceDate" class="form-control" value="">
+            </div>
+            <button class="btn btn-primary" onclick="submitAttendance()">Mark Attendance</button>
+        </div>
+    </div>
+    
+    <!-- View Attendance Modal -->
+    <div id="historyModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <span class="close" onclick="closeModal('historyModal')">&times;</span>
+            <h3>Attendance History</h3>
+            <p>Student: <strong id="historyStudentName"></strong></p>
+            <div id="attendanceHistory" class="attendance-history">
+                Loading...
+            </div>
+        </div>
+    </div>
+    
+    <!-- Add Student Modal -->
+    <div id="addStudentModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('addStudentModal')">&times;</span>
+            <h3>Add New Student</h3>
+            <form id="addStudentForm" onsubmit="event.preventDefault(); addStudent()">
+                <div class="form-group">
+                    <label>Full Name *</label>
+                    <input type="text" id="stuName" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Roll Number *</label>
+                    <input type="text" id="stuRoll" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Email *</label>
+                    <input type="email" id="stuEmail" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Department *</label>
+                    <input type="text" id="stuDept" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label>Year *</label>
+                    <input type="number" id="stuYear" class="form-control" min="1" max="4" required>
+                </div>
+                <div class="form-group">
+                    <label>Phone</label>
+                    <input type="text" id="stuPhone" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>Password *</label>
+                    <input type="password" id="stuPassword" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-success">Add Student</button>
+            </form>
+        </div>
+    </div>
+    
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/login';
+        
+        let allStudents = [];
+        let currentAttendanceStudent = null;
+        
+        // Load students with attendance
+        async function loadStudentsWithAttendance() {
+            try {
+                const response = await fetch('/api/admin/students-with-attendance', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await response.json();
+                allStudents = data.students;
+                
+                // Update stats
+                updateStats(allStudents);
+                
+                // Filter and display
+                filterAndDisplay();
+            } catch (error) {
+                console.error('Error loading students:', error);
+                document.getElementById('studentsTableBody').innerHTML = '<tr><td colspan="11" style="text-align: center;">Error loading students</td></tr>';
+            }
+        }
+        
+        function updateStats(students) {
+            const today = new Date().toISOString().split('T')[0];
+            const presentToday = students.filter(s => s.today_status === 'present').length;
+            const total = students.length;
+            const attendancePercent = total > 0 ? ((presentToday / total) * 100).toFixed(1) : 0;
+            const activeSubscriptions = students.filter(s => s.has_active_subscription).length;
+            
+            document.getElementById('totalStudents').textContent = total;
+            document.getElementById('presentToday').textContent = presentToday;
+            document.getElementById('absentToday').textContent = total - presentToday;
+            document.getElementById('attendancePercent').textContent = attendancePercent + '%';
+            document.getElementById('activeSubscriptions').textContent = activeSubscriptions;
+        }
+        
+        function filterAndDisplay() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const deptFilter = document.getElementById('deptFilter').value;
+            const yearFilter = document.getElementById('yearFilter').value;
+            const attendanceFilter = document.getElementById('attendanceFilter').value;
+            
+            let filtered = allStudents.filter(student => {
+                const matchesSearch = !searchTerm || 
+                    student.full_name.toLowerCase().includes(searchTerm) ||
+                    student.roll_number.toLowerCase().includes(searchTerm) ||
+                    student.email.toLowerCase().includes(searchTerm);
+                
+                const matchesDept = !deptFilter || student.department === deptFilter;
+                const matchesYear = !yearFilter || student.year == yearFilter;
+                const matchesAttendance = !attendanceFilter || student.today_status === attendanceFilter;
+                
+                return matchesSearch && matchesDept && matchesYear && matchesAttendance;
+            });
+            
+            displayStudents(filtered);
+        }
+        
+        function displayStudents(students) {
+            const tbody = document.getElementById('studentsTableBody');
+            
+            if (students.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="11" style="text-align: center;">No students found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = students.map(student => `
+                <tr>
+                    <td><strong>${student.roll_number}</strong></td>
+                    <td>${student.full_name}</td>
+                    <td>${student.department}</td>
+                    <td>Year ${student.year}</td>
+                    <td>${student.email}</td>
+                    <td>${student.phone || '-'}</td>
+                    <td class="attendance-cell">
+                        <span class="attendance-status ${student.today_status === 'present' ? 'present' : 'absent'}">
+                            ${student.today_status === 'present' ? '✅ Present' : '❌ Absent'}
+                        </span>
+                    </td>
+                    <td>${student.today_time || '-'}</td>
+                    <td>
+                        <span class="subscription-badge ${student.has_active_subscription ? 'subscription-active' : 'subscription-none'}">
+                            ${student.has_active_subscription ? `Active till ${student.subscription_expiry || 'N/A'}` : 'No Subscription'}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="subscription-badge ${student.is_active ? 'subscription-active' : 'subscription-expired'}">
+                            ${student.is_active ? 'Active' : 'Inactive'}
+                        </span>
+                    </td>
+                    <td>
+                        <button class="mark-attendance-btn" onclick="showAttendanceModal(${student.id}, '${student.full_name}', '${student.roll_number}')">
+                            📝 Mark
+                        </button>
+                        <button class="view-attendance-btn" onclick="viewAttendanceHistory(${student.id}, '${student.full_name}')">
+                            📊 History
+                        </button>
+                        <button class="mark-attendance-btn" style="background:#ffc107; color:#333;" onclick="toggleStatus(${student.id})">
+                            ${student.is_active ? '🔴 Deactivate' : '🟢 Activate'}
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function showAttendanceModal(studentId, studentName, studentRoll) {
+            currentAttendanceStudent = studentId;
+            document.getElementById('modalStudentName').textContent = studentName;
+            document.getElementById('modalStudentRoll').textContent = studentRoll;
+            document.getElementById('attendanceDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('attendanceModal').style.display = 'block';
+        }
+        
+        async function submitAttendance() {
+            const status = document.getElementById('attendanceStatus').value;
+            const date = document.getElementById('attendanceDate').value;
+            
+            try {
+                const response = await fetch('/api/admin/attendance/mark', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        student_id: currentAttendanceStudent,
+                        date_str: date,
+                        status: status
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Attendance marked successfully!');
+                    closeModal('attendanceModal');
+                    loadStudentsWithAttendance();
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Failed to mark attendance');
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        async function viewAttendanceHistory(studentId, studentName) {
+            document.getElementById('historyStudentName').textContent = studentName;
+            document.getElementById('historyModal').style.display = 'block';
+            document.getElementById('attendanceHistory').innerHTML = 'Loading...';
+            
+            try {
+                const response = await fetch(`/api/admin/student-attendance/${studentId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await response.json();
+                
+                if (data.attendance && data.attendance.length > 0) {
+                    document.getElementById('attendanceHistory').innerHTML = `
+                        <div class="history-item" style="background: #f8f9fa; font-weight: bold;">
+                            <span>Date</span>
+                            <span>Time</span>
+                            <span>Status</span>
+                        </div>
+                        ${data.attendance.map(a => `
+                            <div class="history-item">
+                                <span class="history-date">${a.date}</span>
+                                <span>${a.time || '-'}</span>
+                                <span class="attendance-status ${a.status}">${a.status === 'present' ? '✅ Present' : a.status === 'late' ? '⏰ Late' : '❌ Absent'}</span>
+                            </div>
+                        `).join('')}
+                    `;
+                } else {
+                    document.getElementById('attendanceHistory').innerHTML = '<p style="text-align: center;">No attendance records found</p>';
+                }
+            } catch (error) {
+                document.getElementById('attendanceHistory').innerHTML = '<p style="text-align: center; color: red;">Error loading history</p>';
+            }
+        }
+        
+        async function toggleStatus(studentId) {
+            if (confirm('Are you sure you want to change this student\'s status?')) {
+                try {
+                    const response = await fetch(`/api/admin/students/${studentId}/toggle`, {
+                        method: 'PUT',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    
+                    if (response.ok) {
+                        alert('Student status updated!');
+                        loadStudentsWithAttendance();
+                    } else {
+                        alert('Failed to update status');
+                    }
+                } catch (error) {
+                    alert('Error: ' + error.message);
+                }
+            }
+        }
+        
+        async function addStudent() {
+            const formData = new FormData();
+            formData.append('full_name', document.getElementById('stuName').value);
+            formData.append('roll_number', document.getElementById('stuRoll').value);
+            formData.append('email', document.getElementById('stuEmail').value);
+            formData.append('department', document.getElementById('stuDept').value);
+            formData.append('year', document.getElementById('stuYear').value);
+            formData.append('phone', document.getElementById('stuPhone').value);
+            formData.append('password', document.getElementById('stuPassword').value);
+            
+            try {
+                const response = await fetch('/api/admin/students', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    alert('Student added successfully!');
+                    closeModal('addStudentModal');
+                    loadStudentsWithAttendance();
+                    document.getElementById('addStudentForm').reset();
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Failed to add student');
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        function exportToCSV() {
+            let csv = "Roll Number,Name,Email,Department,Year,Phone,Today's Status,Subscription Status,Account Status\n";
+            allStudents.forEach(student => {
+                csv += `"${student.roll_number}","${student.full_name}","${student.email}","${student.department}",${student.year},"${student.phone || ''}","${student.today_status || 'absent'}","${student.has_active_subscription ? 'Active' : 'No Subscription'}","${student.is_active ? 'Active' : 'Inactive'}"\n`;
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `students_attendance_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+        
+        function refreshData() {
+            loadStudentsWithAttendance();
+        }
+        
+        function showAddStudentModal() {
+            document.getElementById('addStudentModal').style.display = 'block';
+        }
+        
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+        
+        function logout() {
+            localStorage.removeItem('token');
+            window.location.href = '/login';
+        }
+        
+        // Event listeners
+        document.getElementById('searchInput').addEventListener('keyup', filterAndDisplay);
+        document.getElementById('deptFilter').addEventListener('change', filterAndDisplay);
+        document.getElementById('yearFilter').addEventListener('change', filterAndDisplay);
+        document.getElementById('attendanceFilter').addEventListener('change', filterAndDisplay);
+        
+        // Load data
+        loadStudentsWithAttendance();
+        setInterval(loadStudentsWithAttendance, 30000);
+        
+        // Close modals when clicking outside
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
